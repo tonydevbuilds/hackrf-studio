@@ -16,7 +16,7 @@ MODE_TEXT = {
     "ADSB": "ADS-B decoder (aircraft map)", "AIS": "AIS decoder (ship map)", "VIEW": "Spectrum view only",
     "FPV": "Analog FPV video viewer", "RID": "Drone Remote ID receiver (map)",
     "SENSOR": "Sensors tab: weather stations, tire pressure (TPMS) and other sensors",
-    "METER": "Utility meters tab: electric, gas and water meter readings (unencrypted ERT / R900)",
+    "METER": "Sensors && meters tab, Utility meters page: electric, gas and water meter readings (unencrypted ERT / R900)",
     "SONDE": "Weather balloons tab: radiosonde tracking",
     "ACARS": "ACARS tab: airliner text messages",
     "LORA": "LoRa / Meshtastic tab",
@@ -26,8 +26,8 @@ MODE_TEXT = {
     "PTC": "Railroad & vehicles tab: PTC activity",
     "TOLL": "Railroad & vehicles tab: toll tag activity (no tag IDs)",
     "FOB": "Railroad & vehicles tab: key fob presses (no codes)",
-    "TRUNK": "Trunking tab: control channel, talkgroups and call log",
-    "CAM": "Camera finder tab: video transmitters and Wi-Fi cameras",
+    "TRUNK": "Trunk scanner tab, P25 control channel monitor page: control channel, talkgroups and call log",
+    "CAM": "Signal finder tab, Hidden cameras page: video transmitters and Wi-Fi cameras",
     "GPS": "Spectrum view (GPS is below the noise; it only shows as a slight rise)",
 }
 
@@ -43,12 +43,17 @@ DECODER_TEXT = {
     "CW": "Morse code decoder",
     "APRS": "APRS / AX.25 packets, to the map",
     "SAME": "SAME weather alerts",
+    "FT8": "FT8 ham messages",
+    "RTTY": "Radioteletype text",
+    "SSTV": "Slow-scan TV pictures",
+    "FAX": "Weather fax charts",
+    "VOR": "VOR beacon: direction and name",
     "ADSB": "ADS-B aircraft, to the map",
     "AIS": "AIS ships, to the map",
     "FPV": "Analog FPV video picture",
     "RID": "Drone Remote ID, to the map",
     "SENSOR": "Sensors tab: weather stations, tire pressure (TPMS) and other sensors",
-    "METER": "Utility meters tab: electric, gas and water meter readings (unencrypted ERT / R900)",
+    "METER": "Sensors && meters tab, Utility meters page: electric, gas and water meter readings (unencrypted ERT / R900)",
     "SONDE": "Weather balloons tab: radiosonde tracking",
     "ACARS": "ACARS tab: airliner text messages",
     "LORA": "LoRa / Meshtastic tab",
@@ -58,8 +63,8 @@ DECODER_TEXT = {
     "PTC": "Railroad & vehicles tab: PTC activity",
     "TOLL": "Railroad & vehicles tab: toll tag activity (no tag IDs)",
     "FOB": "Railroad & vehicles tab: key fob presses (no codes)",
-    "TRUNK": "Trunking tab: control channel, talkgroups and call log",
-    "CAM": "Camera finder tab: video transmitters and Wi-Fi cameras",
+    "TRUNK": "Trunk scanner tab, P25 control channel monitor page: control channel, talkgroups and call log",
+    "CAM": "Signal finder tab, Hidden cameras page: video transmitters and Wi-Fi cameras",
 }
 
 
@@ -118,7 +123,7 @@ class Preset:
         return d
 
     @classmethod
-    def from_json(cls, d: dict, user: bool = False) -> "Preset":
+    def from_json(cls, d: dict, user: bool = False) -> Preset:
         keys = {"freq", "mode", "name", "note", "bw", "rate", "to", "step", "dec", "ext"}
         return cls(**{k: v for k, v in d.items() if k in keys}, user=user)
 
@@ -133,7 +138,7 @@ def item_to_preset(it: list, category: str = "") -> Preset:
 
 
 def load_builtin(path: str = BUILTIN) -> list[tuple[str, str, list[Preset]]]:
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         data = json.load(f)
     out = []
     for c in data["categories"]:

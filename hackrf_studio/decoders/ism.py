@@ -7,7 +7,7 @@ device decoder in ism_proto.DEVICES gets the pulse list of its modulation.  A
 decoder only reports a message that passes its protocol's checks (CRC,
 checksum, parity, repeats).  Bursts nobody claims are reported as "Unknown"
 with their timing and a best-guess bit dump (like rtl_433 -A), so new devices
-are at least visible.
+are at least visible.  Remotes and key fobs are named by type only (remotes.py): codes are never kept.
 
 PHY, per block of HackRF IQ (complex64 at fs, any rate from 250 ksps up):
 
@@ -48,6 +48,7 @@ import numpy as np
 from scipy import signal as ssig
 
 from . import ism_proto as P
+from . import remotes
 
 __all__ = ["IsmReceiver", "SensorTracker", "ism_modulate", "plan_tuning", "BANDS", "demo_burst"]
 
@@ -186,6 +187,36 @@ def _pulse_list(starts, ends, total: int, us_per_sample: float, last_gap_us: flo
 # ---------------------------------------------------------------------------
 # unknown-signal analysis (rtl_433 -A style)
 # ---------------------------------------------------------------------------
+def _drop_spikes(p, g):
+    """Fold pulses far shorter than the usual one into the gap around them, and short dropouts
+    into their pulse.  Returns None when there is nothing to clean."""
+    if len(p) < 12:
+        return None
+    usual = float(np.median([x for x in p if x >= 100] or p))
+    lim = usual / 4
+    if usual < 100 or (min(p) >= lim and min(g) >= lim):
+        return None
+    qp: list[float] = []
+    qg: list[float] = []
+    for a, b in zip(p, g):              # dropouts inside a pulse
+        if qp and qg[-1] < lim:
+            qp[-1] += qg[-1] + a
+            qg[-1] = b
+        else:
+            qp.append(a)
+            qg.append(b)
+    rp: list[float] = []
+    rg: list[float] = []
+    for a, b in zip(qp, qg):            # spikes inside a gap
+        if a < lim:
+            if rp:
+                rg[-1] += a + b
+        else:
+            rp.append(a)
+            rg.append(b)
+    return (rp, rg) if len(rp) >= 8 else None
+
+
 def _clusters(widths, tol: float = 0.2) -> list[tuple[float, int]]:
     out: list[list[float]] = []
     for w in sorted(widths):
@@ -279,7 +310,7 @@ class IsmReceiver:
                  show_unknown: bool = True):
         self.fs = float(fs)
         self.offset_hz = float(offset_hz)
-        self.devices = devices or P.DEVICES
+        self.devices = devices or P.all_devices()
         self.show_unknown = show_unknown
         n = 2 ** int(round(math.log2(max(8.0, self.fs / 16e3))))
         self.N = max(8, n)
@@ -724,7 +755,21 @@ class IsmReceiver:
         add(P.decode_pulses(ook_p, ook_g, False, self.devices), "OOK")
         for p_, g_, dev, mid in fsk_lists:
             add(P.decode_pulses(p_, g_, True, self.devices), "FSK", dev, mid)
+        clean = None
+        if not events:                      # weak signals: noise spikes split the gaps
+            clean = _drop_spikes(ook_p, ook_g)
+            if clean:
+                add(P.decode_pulses(*clean, False, self.devices), "OOK")
 
+        if not events:
+            who = remotes.identify(ook_p, ook_g)
+            if who is None and clean:
+                who = remotes.identify(*clean)
+            if who:                         # only the type: a remote's code is never shown or kept
+                events.append({"model": who["name"], "id": None, "channel": None, "kind": "remote",
+                               "protocol": who["name"], "modulation": "OOK", "mic": "", "raw": "",
+                               "repeats": who["repeats"],
+                               "fields": {"code": who["code"], "bits": who["bits"]}, **base})
         if events:
             return events, []
         # unknown signal: report the richest pulse list
@@ -886,5 +931,5 @@ class SensorTracker:
             self.devices.clear()
             self.log.clear()
             self.unknown.clear()
-            self.counts = {k: 0 for k in self.counts}
+            self.counts = dict.fromkeys(self.counts, 0)
             self.version += 1

@@ -9,11 +9,12 @@ from PySide6 import QtGui, QtWidgets
 # Section name, then words that put a page in it (matched against the page's label, first match wins).
 GROUPS: list[tuple[str, tuple[str, ...]]] = [
     ("📡 Listen", ("spectrum", "scanner", "band survey", "history", "recordings")),
-    ("🗺 Maps && tracking", ("map", "drones", "balloons", "acars")),
+    ("🗺 Maps && tracking", ("map", "drones", "balloons", "acars", "signal finder")),
     ("📺 Video && TV", ("fpv", "digital tv", "camera")),
     ("📟 Decoders", ("decoders", "satellites", "lora", "sensors", "meters", "railroad", "hotspots")),
     ("📻 Trunking", ("trunk",)),
     ("🔧 Tools", ("alerts", "phone remote", "firmware")),
+    ("📤 Transmit", ("transmit",)),
 ]
 OTHER = "🔧 Tools"
 
@@ -31,7 +32,7 @@ def group_for(label: str) -> str:
 class _BarProxy:
     """Stands in for tabBar(): a colour set on a page's tab also marks its section's tab."""
 
-    def __init__(self, owner: "GroupedTabs"):
+    def __init__(self, owner: GroupedTabs):
         self._o = owner
 
     def setTabTextColor(self, index: int, color: QtGui.QColor):
